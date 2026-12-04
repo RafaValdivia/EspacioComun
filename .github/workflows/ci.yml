@@ -29,7 +29,7 @@ jobs:
       ALMACENAMIENTO_DIR: /tmp/objetos
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: { python-version: "3.12" }
       - run: pip install -r backend/requirements-dev.txt
       - run: bandit -r backend/app            # análisis estático de seguridad (B608: SQL concatenado)
