@@ -1,0 +1,87 @@
+# Ambiente de desarrollo local (sección 3.4.4): misma imagen de contenedor que la nube.
+# Uso: docker compose up --build  →  http://localhost:8080
+name: espaciocomun
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: espaciocomun
+      POSTGRES_PASSWORD: ${DB_SUPERUSUARIO_CONTRASENA}
+      DB_DUENO_CONTRASENA: ${DB_DUENO_CONTRASENA}
+      DB_APP_CONTRASENA: ${DB_APP_CONTRASENA}
+      TZ: America/Santiago
+    volumes:
+      - datos_db:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - ./db:/db:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d espaciocomun"]
+      interval: 3s
+      retries: 20
+    # Puerto 5432 solo en la red privada de la API: no se publica
+
+  migraciones:
+    build: { context: ., dockerfile: backend/Dockerfile, target: produccion }
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL_MIGRACIONES: postgresql+psycopg://espaciocomun_owner:${DB_DUENO_CONTRASENA}@db:5432/espaciocomun
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    build: { context: ., dockerfile: backend/Dockerfile, target: produccion }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://espaciocomun_app:${DB_APP_CONTRASENA}@db:5432/espaciocomun
+      SMTP_HOST: correo
+      SMTP_PUERTO: "1025"
+      SMTP_TLS: "false"
+      ALMACENAMIENTO: local
+      ALMACENAMIENTO_DIR: /datos/objetos
+    volumes:
+      - objetos:/datos/objetos
+    depends_on:
+      migraciones: { condition: service_completed_successfully }
+
+  frontend:
+    build: { context: frontend }
+    ports:
+      - "8080:8080"
+    depends_on: [api]
+
+  planificador:
+    build: { context: ., dockerfile: backend/Dockerfile, target: produccion }
+    command: ["python", "planificador.py"]
+    environment:
+      TOKEN_TAREAS: ${TOKEN_TAREAS}
+      INTERVALO_SEGUNDOS: "900"
+      TZ: America/Santiago
+    depends_on: [api]
+
+  # Pruebas automáticas de la API (pytest + cobertura). Uso:
+  #   docker compose --profile pruebas run --rm pruebas
+  pruebas:
+    profiles: ["pruebas"]
+    build: { context: ., dockerfile: backend/Dockerfile, target: pruebas }
+    working_dir: /app
+    environment:
+      DATABASE_URL: postgresql+psycopg://espaciocomun_app:${DB_APP_CONTRASENA}@db:5432/espaciocomun_pruebas
+      DATABASE_URL_MIGRACIONES: postgresql+psycopg://espaciocomun_owner:${DB_DUENO_CONTRASENA}@db:5432/espaciocomun_pruebas
+      ALMACENAMIENTO_DIR: /tmp/objetos
+      COVERAGE_FILE: /tmp/.coverage
+    command: >-
+      sh -c "cd backend && alembic upgrade head && cd .. &&
+      pytest -p no:cacheprovider --cov=backend/app --cov-report=term --cov-fail-under=70"
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Solo desarrollo: recibe los correos para revisarlos en http://localhost:8025
+  correo:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+
+volumes:
+  datos_db:
+  objetos:

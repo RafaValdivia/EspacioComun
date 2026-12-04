@@ -1,0 +1,42 @@
+# Despliegue continuo a Google Cloud (Cloud Run, Cloud SQL para PostgreSQL y Cloud Storage en
+# southamerica-west1). Usa credenciales de corta duración (Workload Identity Federation, sin
+# llaves guardadas). Un cambio pasa a producción solo después de aprobar las pruebas en el
+# ambiente de prueba. Requiere configurar en GitHub las variables de cada ambiente
+# (GCP_PROYECTO, GCP_PROVEEDOR_IDENTIDAD, GCP_CUENTA_SERVICIO, GCP_REGION).
+name: despliegue
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  desplegar:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    strategy:
+      max-parallel: 1
+      matrix:
+        ambiente: [prueba, produccion]
+    runs-on: ubuntu-latest
+    environment: ${{ matrix.ambiente }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_PROVEEDOR_IDENTIDAD }}
+          service_account: ${{ vars.GCP_CUENTA_SERVICIO }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Imagen de la API (la misma en todos los ambientes)
+        run: |
+          IMAGEN=${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROYECTO }}/espaciocomun/api:${{ github.sha }}
+          gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
+          docker build -f backend/Dockerfile --target produccion -t "$IMAGEN" .
+          docker push "$IMAGEN"
+          gcloud run jobs deploy migraciones-${{ matrix.ambiente }} --image "$IMAGEN" --region ${{ vars.GCP_REGION }} \
+            --command alembic --args upgrade,head --execute-now --wait
+          gcloud run deploy api-${{ matrix.ambiente }} --image "$IMAGEN" --region ${{ vars.GCP_REGION }} \
+            --min-instances 0 --max-instances 3 --cpu 1 --memory 512Mi --no-allow-unauthenticated

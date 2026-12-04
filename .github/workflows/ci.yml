@@ -1,0 +1,101 @@
+# Integración continua (Informe Unidad 2, secciones 3.7.4 y 3.8): cada pull request se revisa
+# y se bloquea si algo falla. Pruebas, Bandit, Semgrep, pip-audit, npm audit, ESLint,
+# pruebas del esquema, concurrencia, interfaz (Playwright) y escaneo baseline de OWASP ZAP.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  seguridad-y-pruebas:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_DB: espaciocomun_pruebas
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
+    env:
+      PGPASSWORD: postgres
+      DATABASE_URL: postgresql+psycopg://espaciocomun_app:app_ci@localhost:5432/espaciocomun_pruebas
+      DATABASE_URL_MIGRACIONES: postgresql+psycopg://espaciocomun_owner:dueno_ci@localhost:5432/espaciocomun_pruebas
+      ALMACENAMIENTO_DIR: /tmp/objetos
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r backend/requirements-dev.txt
+      - run: bandit -r backend/app            # análisis estático de seguridad (B608: SQL concatenado)
+      - run: pip-audit -r backend/requirements.txt   # dependencias vulnerables
+      - name: Roles de la base (dueño del esquema y rol de mínimo privilegio de la API)
+        run: |
+          psql -h localhost -U postgres -d espaciocomun_pruebas -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE espaciocomun_owner LOGIN PASSWORD 'dueno_ci';
+          CREATE ROLE espaciocomun_app LOGIN PASSWORD 'app_ci';
+          ALTER DATABASE espaciocomun_pruebas OWNER TO espaciocomun_owner;
+          ALTER SCHEMA public OWNER TO espaciocomun_owner;
+          GRANT espaciocomun_app TO espaciocomun_owner;
+          SQL
+      - run: cd backend && alembic upgrade head
+      - name: Pruebas del esquema (escenarios 1 a 26 y 28 a 31)
+        run: |
+          psql -h localhost -U postgres -d espaciocomun_pruebas -v ON_ERROR_STOP=1 -f db/pruebas_schema.sql
+          psql -h localhost -U postgres -d espaciocomun_pruebas -v ON_ERROR_STOP=1 -f db/pruebas_schema_v2_1.sql
+      - run: pytest --cov=backend/app --cov-fail-under=70   # RNF12: cobertura de la API de al menos 70 %
+
+  semgrep:
+    runs-on: ubuntu-latest
+    container: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      - run: semgrep scan --config auto --error backend/app frontend/src
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24", cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci && npm audit --audit-level=high
+      - run: npm run lint
+      - run: npx ng build --configuration production
+
+  integracion-y-zap:
+    runs-on: ubuntu-latest
+    needs: [seguridad-y-pruebas, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secretos efímeros del ambiente de CI
+        run: |
+          python3 - <<'PY'
+          import base64, os, secrets
+          t = lambda: secrets.token_urlsafe(32)
+          txt = open(".env.ejemplo", encoding="utf-8").read()
+          for clave, valor in {"CLAVE_SECRETA": t(), "TOKEN_TAREAS": t(), "DB_SUPERUSUARIO_CONTRASENA": t(),
+                               "DB_DUENO_CONTRASENA": t(), "DB_APP_CONTRASENA": t(),
+                               "CLAVE_CIFRADO_TOTP": base64.urlsafe_b64encode(os.urandom(32)).decode()}.items():
+              txt = txt.replace(f"{clave}=reemplazar", f"{clave}={valor}")
+          open(".env", "w", encoding="utf-8").write(txt)
+          PY
+      - run: docker compose up -d --build --wait db api frontend correo
+      - run: docker compose exec -T api python -m app.cli datos-ejemplo
+      - name: Escenario 27 (concurrencia)
+        shell: pwsh
+        run: ./db/prueba_concurrencia.ps1
+      - name: Pruebas de interfaz (Playwright)
+        working-directory: tests/interfaz
+        run: npm ci && npx playwright install --with-deps chromium && npx playwright test
+      - name: Escaneo baseline de OWASP ZAP (PS-07)
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: http://localhost:8080
+          fail_action: true
+          allow_issue_writing: false

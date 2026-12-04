@@ -1,0 +1,104 @@
+/* =====================================================================
+   EspacioComún · Guía de estilo (Informe Unidad 2, tabla 22, WCAG 2.2 AA)
+   ===================================================================== */
+:root {
+  --rojo: #C8102E;            /* color principal: texto blanco sobre rojo 5,9:1 */
+  --rojo-claro: #FDECEF;      /* fondo de la reserva propia */
+  --titulo: #404040;          /* 10,4:1 */
+  --texto: #1F1F1F;           /* 16,5:1 */
+  --ayuda: #595959;           /* 7,0:1 */
+  --borde: #BFBFBF;
+  --verde: #2E7D32;
+  --verde-claro: #E8F5E9;
+  --gris-claro: #F2F2F2;
+  --azul: #1A4A8A;
+  --azul-claro: #EDF2FA;
+  --naranjo: #8A4B00;
+  --naranjo-claro: #FFF4E5;
+  --foco: #1A5FD0;
+  --radio-boton: 6px;
+  --radio-tarjeta: 8px;
+  font-family: Calibri, "Segoe UI", Arial, sans-serif;
+  font-size: 16px;
+  color: var(--texto);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: #fff; line-height: 1.5; }
+h1, h2, h3 { color: var(--titulo); line-height: 1.25; margin: 0 0 16px; }
+h1 { font-size: 22px; }
+h2 { font-size: 20px; margin-top: 24px; }
+h3 { font-size: 18px; }
+p { margin: 0 0 16px; }
+a { color: var(--rojo); }
+
+.ayuda, small { color: var(--ayuda); font-size: 14px; }
+
+/* Foco visible azul de 3 px en toda acción del usuario */
+:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+
+.saltar {
+  position: absolute; left: -9999px; top: 8px; background: #fff; padding: 8px 16px; z-index: 100;
+}
+.saltar:focus { left: 8px; }
+
+/* --- Botones y controles: altura mínima de 40 px y esquinas de 6 px --- */
+button, .boton {
+  min-height: 40px; padding: 8px 16px; border-radius: var(--radio-boton); font: inherit; cursor: pointer;
+  border: 2px solid var(--rojo); background: var(--rojo); color: #fff; text-decoration: none;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+}
+button.secundario, .boton.secundario { background: #fff; color: var(--rojo); }
+button.texto { background: transparent; border-color: transparent; color: var(--rojo); padding: 8px; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+.acciones { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+
+label { display: block; font-weight: 600; margin-bottom: 4px; }
+input, select, textarea {
+  width: 100%; min-height: 40px; padding: 8px 12px; font: inherit; color: var(--texto);
+  border: 1px solid var(--borde); border-radius: var(--radio-boton); background: #fafafa;
+}
+textarea { min-height: 96px; resize: vertical; }
+input[type="checkbox"], input[type="radio"] { width: 24px; min-height: 24px; height: 24px; margin: 0; }
+.casilla { display: flex; gap: 12px; align-items: flex-start; font-weight: 400; }
+.campo { margin-bottom: 16px; }
+.campo .ayuda { display: block; margin-top: 4px; }
+.rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+
+/* --- Tarjetas y tablas: espaciado múltiplo de 8 px, borde #BFBFBF y radio de 8 px --- */
+.tarjeta { border: 1px solid var(--borde); border-radius: var(--radio-tarjeta); padding: 16px; margin-bottom: 16px; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+th { background: var(--rojo); color: #fff; text-align: left; padding: 12px 8px; }
+td { padding: 12px 8px; border-bottom: 1px solid var(--borde); vertical-align: top; }
+tbody tr:nth-child(even) { background: #fafafa; }
+
+/* --- Mensajes: éxito en verde, error en rojo e información en azul, siempre con texto --- */
+.mensaje { border-radius: var(--radio-tarjeta); padding: 12px 16px; margin: 0 0 16px; border: 1px solid; }
+.mensaje.exito { color: #1B5E20; background: var(--verde-claro); border-color: var(--verde); }
+.mensaje.error { color: #8E0B21; background: var(--rojo-claro); border-color: var(--rojo); }
+.mensaje.info { color: var(--azul); background: var(--azul-claro); border-color: #9DB4DA; }
+.mensaje.aviso { color: var(--naranjo); background: var(--naranjo-claro); border-color: #E08A00; }
+
+/* --- Insignias de estado (con texto, no solo color) --- */
+.estado { display: inline-block; border: 1px solid; border-radius: 999px; padding: 2px 12px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.estado.confirmada, .estado.libre, .estado.devuelto, .estado.coincide, .estado.asignada { color: #1B5E20; border-color: var(--verde); background: var(--verde-claro); }
+.estado.cancelada, .estado.usada, .estado.entregado, .estado.vencida, .estado.en_espera { color: var(--titulo); border-color: var(--borde); background: var(--gris-claro); }
+.estado.inasistencia, .estado.pendiente, .estado.notificada { color: var(--naranjo); border-color: #E08A00; background: var(--naranjo-claro); }
+.estado.bloqueado { color: #fff; background: #333; border-color: #333; }
+
+/* --- Ventanas modales --- */
+.fondo-modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+.modal { background: #fff; border-radius: 12px; padding: 24px; width: 100%; max-width: 560px; max-height: 90vh; overflow: auto; }
+
+.visualmente-oculto { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* --- Puntos de quiebre: hasta 640 px una columna y tablas convertidas en tarjetas --- */
+@media (max-width: 640px) {
+  table.adaptable thead { position: absolute; left: -9999px; }
+  table.adaptable, table.adaptable tbody, table.adaptable tr, table.adaptable td { display: block; width: 100%; }
+  table.adaptable tr { border: 1px solid var(--borde); border-radius: var(--radio-tarjeta); padding: 8px 16px; margin-bottom: 16px; background: #fff !important; }
+  table.adaptable td { border: 0; padding: 8px 0; display: flex; justify-content: space-between; gap: 16px; text-align: right; flex-wrap: wrap; }
+  table.adaptable td::before { content: attr(data-etiqueta); font-weight: 700; text-align: left; }
+  table.adaptable td.acciones-celda { justify-content: flex-start; }
+  table.adaptable td.acciones-celda::before { width: 100%; }
+}
