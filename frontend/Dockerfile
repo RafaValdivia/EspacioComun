@@ -1,5 +1,5 @@
 # Frontend PWA en Angular: se compila y se sirve como archivos estáticos.
-FROM node:24-alpine AS compilacion
+FROM node:25-alpine AS compilacion
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
