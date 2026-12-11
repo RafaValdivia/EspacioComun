@@ -1,6 +1,6 @@
 # Versiones fijadas (ECS-10). Dependabot y pip-audit las revisan en cada pull request.
 fastapi==0.165.1
-uvicorn[standard]==0.55.0
+uvicorn[standard]==0.56.0
 sqlalchemy==2.1.9
 psycopg[binary]==3.3.9
 alembic==1.20.1
