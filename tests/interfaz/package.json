@@ -2,5 +2,5 @@
   "name": "espaciocomun-pruebas-interfaz",
   "private": true,
   "scripts": { "test": "playwright test" },
-  "devDependencies": { "@playwright/test": "1.65.2" }
+  "devDependencies": { "@playwright/test": "1.66.0" }
 }
